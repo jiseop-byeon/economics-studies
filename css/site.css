@@ -436,3 +436,7 @@ h1 .title-gloss { display: block; margin-left: 0; margin-top: 4px; }
 .bm-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .bm-list a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; }
 .bm-list a:hover { border-color: var(--line-strong); }
+.rec { margin: 4px 0 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.rec .meta { margin: 0; }
+.rec-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.rec-btns .btn-quiet { padding: 8px 14px; font-size: 14px; cursor: pointer; }

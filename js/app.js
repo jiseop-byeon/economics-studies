@@ -374,7 +374,73 @@ function learn() {
       <span class="toc-domain">${esc(domainName(l.domain))}</span>
       <span class="toc-title">${esc(l.title)}</span>
       <span class="toc-count">${mark(l.id)}${l.minutes}분</span>
-    </a></li>`).join("")}</ol>`;
+    </a></li>`).join("")}</ol>
+    ${recordBox()}`;
+}
+
+// 회독 기록과 책갈피는 이 브라우저에만 있어서, 브라우저의 사이트 데이터를 지우면 함께 사라진다.
+// 파일로 내보내 두면 언제든 되살릴 수 있다. 불러오기는 합치기만 하고 지금 기록을 지우지 않는다.
+const EXPORT_KEY = "cheoeum-export-at";
+function recordBox() {
+  const s = load();
+  let last = "";
+  try { last = localStorage.getItem(EXPORT_KEY) || ""; } catch (_) {}
+  const n = s.lessons.length;
+  return `
+    <section class="toc-head rec-head"><h2>기록 보관</h2><p>회독 기록과 책갈피는 이 브라우저에만 저장된다. 브라우저에서 쿠키와 사이트 데이터를 지우면 함께 사라지니, 가끔 파일로 저장해 둔다.</p></section>
+    <div class="rec">
+      <p class="meta" id="rec-status">읽은 글과 강의 ${n}개 · ${last ? `마지막으로 파일에 저장한 날 ${fmtDate(last)}` : "아직 파일로 저장한 적이 없다"}</p>
+      <div class="rec-btns">
+        <button type="button" class="btn-quiet" id="rec-save">기록을 파일로 저장</button>
+        <button type="button" class="btn-quiet" id="rec-load">파일에서 불러오기</button>
+        <input type="file" id="rec-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="meta">불러오기는 파일의 날짜를 지금 기록에 더하기만 한다. 지금 있는 기록은 지우지 않는다.</p>
+    </div>`;
+}
+function exportRecords() {
+  const data = { kind: "cheoeum-reading", savedAt: today(), reading: load(), bookmarks: loadBm() };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `경제학습-기록-${today()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try { localStorage.setItem(EXPORT_KEY, today()); } catch (_) {}
+}
+// 이 사이트가 내보낸 파일과, 예전 백업 모양({ lessons, readAt })을 모두 받는다.
+function importRecords(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (_) { return "파일을 읽지 못했다. 이 사이트에서 저장한 .json 파일인지 확인한다."; }
+  const reading = data && data.reading ? data.reading : data;
+  if (!reading || !Array.isArray(reading.lessons)) return "회독 기록이 들어 있는 파일이 아니다.";
+  const s = load();
+  const before = s.lessons.length;
+  let added = 0;
+  const dateOk = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  for (const id of reading.lessons) {
+    if (typeof id !== "string") continue;
+    let ds = (reading.readAt || {})[id];
+    ds = (Array.isArray(ds) ? ds : ds ? [ds] : []).filter(dateOk);
+    const cur = readDates(s, id);
+    const merged = [...new Set(cur.concat(ds))].sort();
+    added += merged.length - cur.length;
+    if (merged.length) s.readAt[id] = merged;
+    if (!s.lessons.includes(id)) s.lessons = s.lessons.concat(id);
+  }
+  save(s);
+  const bm = data && data.bookmarks && typeof data.bookmarks === "object" ? data.bookmarks : null;
+  let bmAdded = 0;
+  if (bm) {
+    const o = loadBm();
+    for (const [page, v] of Object.entries(bm)) {
+      if (!o[page] && v && typeof v === "object" && v.key) { o[page] = v; bmAdded++; }
+    }
+    saveBm(o);
+  }
+  return `불러왔다. 글과 강의 ${s.lessons.length - before}개, 날짜 ${added}개${bm ? `, 책갈피 ${bmAdded}개` : ""}를 더했다.`;
 }
 
 function mapView() {
@@ -699,6 +765,30 @@ function render() {
       };
     });
     paintBm(page);
+  }
+  const recSave = document.getElementById("rec-save");
+  if (recSave) {
+    const file = document.getElementById("rec-file");
+    recSave.onclick = () => {
+      exportRecords();
+      const st = document.getElementById("rec-status");
+      if (st) st.textContent = `저장했다. 내려받은 파일(경제학습-기록-${today()}.json)을 다운로드 폴더에서 확인한다.`;
+    };
+    document.getElementById("rec-load").onclick = () => file.click();
+    file.onchange = () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const msg = importRecords(String(r.result));
+        const y = window.scrollY;
+        render();
+        window.scrollTo(0, y);
+        const st = document.getElementById("rec-status");
+        if (st) st.textContent = msg;
+      };
+      r.readAsText(f);
+    };
   }
   const hs = document.getElementById("home-search");
   if (hs) hs.addEventListener("submit", (e) => {
