@@ -387,7 +387,7 @@ function recordBox() {
   try { last = localStorage.getItem(EXPORT_KEY) || ""; } catch (_) {}
   const n = s.lessons.length;
   return `
-    <section class="toc-head rec-head"><h2>기록 보관</h2><p>회독 기록과 책갈피는 이 브라우저에만 저장된다. 브라우저에서 쿠키와 사이트 데이터를 지우면 함께 사라지니, 가끔 파일로 저장해 둔다.</p></section>
+    <section class="toc-head rec-head"><h2>기록 보관</h2><p>회독 기록과 책갈피는 이 브라우저에만 저장된다. 브라우저에서 쿠키와 사이트 데이터를 지우면 함께 사라진다. 그래서 읽음을 누를 때마다 기록 파일(경제학습-기록-날짜.json)이 다운로드 폴더에 저장된다. 기록이 사라지면 사라지기 전에 저장된 마지막 파일을 불러온다.</p></section>
     <div class="rec">
       <p class="meta" id="rec-status">읽은 글과 강의 ${n}개 · ${last ? `마지막으로 파일에 저장한 날 ${fmtDate(last)}` : "아직 파일로 저장한 적이 없다"}</p>
       <div class="rec-btns">
@@ -732,6 +732,8 @@ function render() {
     if (!ds.includes(today())) s.readAt[id] = ds.concat(today());
     if (!s.lessons.includes(id)) s.lessons = s.lessons.concat(id);
     save(s);
+    // 브라우저 저장소가 지워져도 되살릴 수 있도록, 읽음을 누를 때마다 기록 파일을 내려받는다. 실패해도 읽음 기록은 남는다.
+    try { exportRecords(); } catch (_) {}
     render();
   };
   const unmark = document.getElementById("unmark");
