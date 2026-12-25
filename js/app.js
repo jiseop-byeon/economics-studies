@@ -319,6 +319,7 @@ function home() {
         ${next ? `<a class="btn" href="#/read/${esc(next.id)}">${started ? "이어서 읽기" : "1층부터 읽기"}</a>` : ""}
         <a class="btn-quiet" href="#/learn">전체 목록</a>
       </div>
+      ${emptyRecordBox()}
       ${bmList()}
       <ol class="ladder">
         ${[1, 2, 3, 4].map((l) => {
@@ -368,6 +369,7 @@ function learn() {
     <h1>위층부터 한 층씩 내려간다.</h1>
     <p class="dek">층마다 열 개 분야의 글이 있다. 한 층을 모두 읽고 내려가도 되고, 한 분야를 끝까지 내려가도 된다.</p>
     <p class="meta"><a href="#/map">0층 · 가계, 기업, 정부, 외국의 주고받음을 한 장으로 보기 →</a></p>
+    ${emptyRecordBox()}
     ${[1, 2, 3, 4].map(floor).join("")}
     <section class="toc-head"><h2>계산으로 다시 보기</h2><p>2층의 원리를 숫자로 직접 계산해 보는 강의 ${ls.length}편.</p></section>
     <ol class="toc">${ls.map((l) => `<li><a href="#/lesson/${esc(l.id)}">
@@ -375,12 +377,24 @@ function learn() {
       <span class="toc-title">${esc(l.title)}</span>
       <span class="toc-count">${mark(l.id)}${l.minutes}분</span>
     </a></li>`).join("")}</ol>
-    ${recordBox()}`;
+    ${load().lessons.length ? recordBox() : ""}`;
 }
 
 // 회독 기록과 책갈피는 이 브라우저에만 있어서, 브라우저의 사이트 데이터를 지우면 함께 사라진다.
 // 파일로 내보내 두면 언제든 되살릴 수 있다. 불러오기는 합치기만 하고 지금 기록을 지우지 않는다.
 const EXPORT_KEY = "cheoeum-export-at";
+// 기록이 하나도 없으면(저장소가 비워졌거나 처음 온 경우) 처음 화면과 개념 화면 위쪽에 불러오기 단추를 띄운다.
+function emptyRecordBox() {
+  if (load().lessons.length) return "";
+  return `
+    <div class="rec">
+      <p class="meta" id="rec-status">이 브라우저에 회독 기록이 없다. 전에 저장한 파일(경제학습-기록-날짜.json)이 있으면 불러와 되살린다.</p>
+      <div class="rec-btns">
+        <button type="button" class="btn" id="rec-load">파일에서 불러오기</button>
+        <input type="file" id="rec-file" accept=".json,application/json" hidden>
+      </div>
+    </div>`;
+}
 function recordBox() {
   const s = load();
   let last = "";
@@ -770,13 +784,16 @@ function render() {
   }
   const recSave = document.getElementById("rec-save");
   if (recSave) {
-    const file = document.getElementById("rec-file");
     recSave.onclick = () => {
       exportRecords();
       const st = document.getElementById("rec-status");
       if (st) st.textContent = `저장했다. 내려받은 파일(경제학습-기록-${today()}.json)을 다운로드 폴더에서 확인한다.`;
     };
-    document.getElementById("rec-load").onclick = () => file.click();
+  }
+  const recLoad = document.getElementById("rec-load");
+  if (recLoad) {
+    const file = document.getElementById("rec-file");
+    recLoad.onclick = () => file.click();
     file.onchange = () => {
       const f = file.files && file.files[0];
       if (!f) return;
@@ -788,6 +805,7 @@ function render() {
         window.scrollTo(0, y);
         const st = document.getElementById("rec-status");
         if (st) st.textContent = msg;
+        else alert(msg);
       };
       r.readAsText(f);
     };
